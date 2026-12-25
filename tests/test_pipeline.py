@@ -219,6 +219,26 @@ finally:
 check("resolved URL is the source of truth", kid == "alice/actually-this-slug", kid)
 check("gpu on when requested", _captured["meta"]["enable_gpu"] is True)
 
+# Kaggle returns raw worker status enums, including cancel_requested.
+class _StatusProc:
+    def __init__(self, out):
+        self.stdout = out
+        self.stderr = ""
+    returncode = 0
+
+for _out, _want in [
+    ('alice/k has status "kernelworkerstatus.cancel_requested"', "cancelled"),
+    ('alice/k has status "kernelworkerstatus.complete"', "complete"),
+    ('alice/k has status "kernelworkerstatus.running"', "running"),
+]:
+    _orig_run = runner._run
+    runner._run = lambda cmd, out=_out, **kw: _StatusProc(out)
+    try:
+        _got = KaggleEngine(username="alice").status("alice/k")
+    finally:
+        runner._run = _orig_run
+    check(f"status parses {_want}", _got == _want, _got)
+
 
 # --- [8] a fresh Kaggle kernel receives HF_TOKEN from the orchestrator ---
 # Kaggle's push API cannot attach account secrets, so the runner injects a

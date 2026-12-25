@@ -213,8 +213,17 @@ class KaggleEngine:
         if proc.returncode != 0:
             raise RunError(f"kaggle kernels status failed: {proc.stderr.strip()}")
         text = (proc.stdout + proc.stderr).strip().lower()
-        for s in ("running", "queued", "complete", "failed", "error", "cancelled",
-                  "canceled", "saving", "cancelled"):
+        # Terminal states first: Kaggle returns raw worker enum strings like
+        # kernelworkerstatus.cancel_requested, which must not be treated as live.
+        if "cancel" in text:
+            return "cancelled"
+        for s in ("complete", "completed", "succeeded"):
+            if s in text:
+                return "complete"
+        for s in ("failed", "error", "dead"):
+            if s in text:
+                return s
+        for s in ("running", "queued", "saving"):
             if s in text:
                 return s
         return text or "unknown"
