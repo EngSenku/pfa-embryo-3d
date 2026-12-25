@@ -477,7 +477,13 @@ class Runner:
                 self.log(f"= {stage.name}: already done (resume), skipping")
                 continue
             t0 = time.time()
-            self.state["stages"][stage.name] = {"status": "running", "started": time.time()}
+            # Keep the previous kernel id on resume so _run_stage can adopt an
+            # already-running (or completed) Kaggle kernel instead of resubmitting.
+            entry = dict(prev)
+            entry.update({"status": "running", "started": time.time()})
+            entry.pop("error", None)
+            entry.pop("ended", None)
+            self.state["stages"][stage.name] = entry
             self._save_state()
             try:
                 self._run_stage(stage)

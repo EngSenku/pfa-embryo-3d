@@ -51,7 +51,7 @@ RUNS_DIR = Path(os.environ.get("PFA_RUNS_DIR") or ("/data/pfa-runs" if Path("/da
                                                    else ROOT / "runs"))
 RUNS_DIR.mkdir(parents=True, exist_ok=True)
 LOG_TAIL_LINES = 400
-APP_VERSION = "2026-12-25.2"
+APP_VERSION = "2026-12-25.3"
 
 app = FastAPI(title="HistoWeave pipeline", docs_url="/api/docs", openapi_url="/api/openapi.json")
 

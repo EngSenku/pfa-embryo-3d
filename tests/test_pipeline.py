@@ -282,6 +282,32 @@ check("adopts the running kernel", _waited[0] == "u/k", _waited)
 check("fetches the adopted kernel's output", ("fetched", "u/k") in _waited, _waited)
 check("never submits a duplicate", not _submitted, _submitted)
 
+# Full run() must preserve the recovered kernel id when resetting stage state.
+_waited2, _submitted2 = [], []
+class _FakeEngine2(_FakeEngine):
+    def _user(self):
+        return "u"
+    def wait(self, kernel_id):
+        _waited2.append(kernel_id)
+    def fetch_output(self, kernel_id, log_dir):
+        _waited2.append(("fetched", kernel_id))
+
+with tempfile.TemporaryDirectory() as _td2:
+    _run_dir = Path(_td2) / _spec.run_id
+    _run_dir.mkdir(parents=True)
+    (_run_dir / "state.json").write_text(json.dumps({
+        "run_id": _spec.run_id, "status": "running",
+        "stages": {"reconstruct": {"status": "running", "kernel": "u/k"}}}))
+    _r2 = Runner(spec=_spec, runs_dir=Path(_td2))
+    _r2.state_repo = None  # no HF mirror writes in unit tests
+    _r2._engine = lambda: _FakeEngine2()  # type: ignore[method-assign]
+    _r2._needs_registration = lambda: False  # type: ignore[method-assign]
+    _r2._verify = lambda stage: None  # type: ignore[method-assign]
+    _r2.run()
+check("run() adopts a recovered kernel", _waited2[0] == "u/k", _waited2)
+check("run() marks the resumed run done", _r2.state["status"] == "done", _r2.state["status"])
+check("run() never resubmits on resume", not _submitted2, _submitted2)
+
 # --- [10] the three deployment cases: model config/fold, Atlas probing, groups ---
 print("\n[10] deployment-case parameters")
 _demo = {
