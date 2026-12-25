@@ -206,7 +206,10 @@ class KaggleEngine:
         return kernel_id
 
     def status(self, kernel_id: str) -> str:
-        proc = _run(_kaggle_cmd() + ["kernels", "status", kernel_id])
+        try:
+            proc = _run(_kaggle_cmd() + ["kernels", "status", kernel_id], timeout=120)
+        except subprocess.TimeoutExpired:
+            return "unknown"
         if proc.returncode != 0:
             raise RunError(f"kaggle kernels status failed: {proc.stderr.strip()}")
         text = (proc.stdout + proc.stderr).strip().lower()
@@ -234,7 +237,14 @@ class KaggleEngine:
 
     def fetch_output(self, kernel_id: str, dest: Path) -> None:
         dest.mkdir(parents=True, exist_ok=True)
-        proc = _run(_kaggle_cmd() + ["kernels", "output", kernel_id, "-p", str(dest), "--force"])
+        # Output download is best-effort: a stalled Kaggle transfer must never
+        # keep an otherwise finished run in "running" forever.
+        try:
+            proc = _run(_kaggle_cmd() + ["kernels", "output", kernel_id, "-p", str(dest), "--force"],
+                        timeout=180)
+        except subprocess.TimeoutExpired:
+            self.log("  kaggle: output download timed out after 180s (continuing)")
+            return
         if proc.returncode != 0:
             self.log(f"  kaggle: output download failed ({proc.stderr.strip()[:200]})")
 

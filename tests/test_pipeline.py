@@ -10,6 +10,7 @@ import ast
 import io
 import json
 import logging
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -340,6 +341,23 @@ _form = (ROOT / "space" / "static" / "index.html").read_text()
 check("form binds the Run button to startRun",
       '$("runBtn").addEventListener("click"' in _form and "async function startRun()" in _form,
       "Run button listener missing")
+
+# --- stalled Kaggle output download must not block completion --------------------------------
+import pipeline.runner as _runner  # noqa: E402
+
+def _timeout_run(cmd, **kw):
+    raise subprocess.TimeoutExpired(cmd, kw.get("timeout"))
+
+_old_run2 = _runner._run
+_runner._run = _timeout_run
+try:
+    _logs = []
+    _runner.KaggleEngine(username="alice", log=_logs.append).fetch_output(
+        "alice/pfa-test", Path(tempfile.mkdtemp()))
+    check("timed-out output download does not raise",
+          any("timed out" in m for m in _logs), _logs)
+finally:
+    _runner._run = _old_run2
 
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)
