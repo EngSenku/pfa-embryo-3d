@@ -335,5 +335,11 @@ except SpecError as exc:
     check("local archive is rejected on Kaggle", "only works with run.engine=local" in str(exc),
           str(exc))
 
+# --- form wiring -----------------------------------------------------------------------------
+_form = (ROOT / "space" / "static" / "index.html").read_text()
+check("form binds the Run button to startRun",
+      '$("runBtn").addEventListener("click"' in _form and "async function startRun()" in _form,
+      "Run button listener missing")
+
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

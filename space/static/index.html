@@ -593,6 +593,7 @@ async function startRun() {
   } catch (e) { showErr(e.message); }
   finally { $("runBtn").disabled = false; }
 }
+$("runBtn").addEventListener("click", () => startRun());
 
 const STATUS_DOT = { done: "done", failed: "fail", running: "run", skipped: "skip", pending: "" };
 function renderRun(data) {
